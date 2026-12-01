@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- Mirrors the structure of the real Flow project page (Nov 2026): ProseMirror prompt editor,
+     "Start generation" button, settings chip, flow-video-tile thumbnails with a "More options"
+     menu whose Download submenu offers 270p / 720p / 1080p / 4K. -->
+<html><head><meta charset="utf-8"><title>Mock Flow</title>
+<style>
+  body { font-family: sans-serif; background: #111; color: #eee; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 320px); gap: 12px; margin: 20px; }
+  flow-grid-tile-container { display: block; position: relative; width: 320px; height: 180px; background: #333; }
+  flow-video-tile, flow-video-tile .container { display: block; width: 100%; height: 100%; }
+  img.thumbnail { width: 100%; height: 100%; display: block; background: #456; }
+  .tile-buttons { position: absolute; top: 6px; right: 6px; }
+  .tile-buttons button { width: 28px; height: 28px; }
+  .menu { position: absolute; top: 40px; right: 6px; background: #fff; color: #000; z-index: 5; display: flex; flex-direction: column; }
+  .submenu { right: 140px; }
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px; background: #222; display: flex; gap: 8px; }
+  .ProseMirror { flex: 1; min-height: 30px; background: #333; padding: 4px; }
+</style></head>
+<body>
+<div class="grid" id="grid"></div>
+<div id="status" role="status"></div>
+<div class="bar">
+  <button aria-label="Add ingredients to the prompt box">add</button>
+  <div role="textbox" aria-multiline="true" aria-label="What do you want to create?" contenteditable="true" class="ProseMirror"></div>
+  <button type="submit" aria-label="Settings trigger">Video · 720p · 8s crop_16_9 x1</button>
+  <button type="submit" aria-label="Start generation" id="go">arrow_forward</button>
+  <button type="button" aria-label="Insufficient credits warning" class="prompt-warning-button" id="warn" style="display:none">info</button>
+</div>
+<script>
+let n = 0;
+// like the real page with no credits left: typing swaps the generate button for a warning
+if (location.pathname.includes('nocredits')) {
+  document.querySelector('.ProseMirror').addEventListener('input', (e) => {
+    const has = !!e.target.innerText.trim();
+    document.getElementById('go').style.display = has ? 'none' : '';
+    document.getElementById('warn').style.display = has ? '' : 'none';
+  });
+}
+const failOn = new URLSearchParams(location.search).get('fail') || '';
+// ?flag=TEXT: like Flow when Google's checks object, that prompt's tile turns into an error tile
+const flagOn = new URLSearchParams(location.search).get('flag') || '';
+const grid = document.getElementById('grid'), status = document.getElementById('status');
+
+function menu(holder, cls, items) {
+  if (cls === 'menu') holder.querySelectorAll('.menu').forEach(m => m.remove());
+  const m = document.createElement('div'); m.className = 'menu ' + cls; m.setAttribute('role', 'menu');
+  for (const [label, fn] of items) {
+    const it = document.createElement('button'); it.setAttribute('role', 'menuitem'); it.textContent = label;
+    it.onclick = (e) => { e.stopPropagation(); fn(); };
+    m.appendChild(it);
+  }
+  holder.appendChild(m);
+}
+const closeMenus = (holder) => holder.querySelectorAll('.menu').forEach(m => m.remove());
+
+// the downloaded file carries its prompt at the end, so tests can check which clip went where
+function download(id, prompt) {
+  status.textContent = 'Upscaling your video...';
+  setTimeout(async () => {
+    status.textContent = '';
+    const bytes = await (await fetch('/sample.mp4')).arrayBuffer();
+    const blob = new Blob([bytes, new TextEncoder().encode('PROMPT:' + prompt)], {type: 'video/mp4'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'flow_clip_' + id + '.mp4';
+    document.body.appendChild(a); a.click(); a.remove();
+  }, 1500);
+}
+
+// settings popover with the model and the credit cost
+document.querySelector("[aria-label='Settings trigger']").onclick = () => {
+  if (document.getElementById('pop')) return;
+  const p = document.createElement('div'); p.id = 'pop';
+  p.style.cssText = 'position:fixed;bottom:70px;right:120px;background:#fff;color:#000;padding:12px';
+  p.innerHTML = '<button aria-label="Select model family">Veo 3.1 - Lite arrow_drop_down</button><p>Generating will use 10 credits</p>';
+  document.body.appendChild(p);
+};
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const p = document.getElementById('pop'); if (p) p.remove(); } });
+
+function finishedTile(holder, id) {
+  holder.textContent = '';
+  holder.innerHTML = '<flow-video-tile><div class="container"><img class="thumbnail" alt="Generated video thumbnail" src="/thumb.png?clip=' + id + '"></div></flow-video-tile>' +
+    '<div class="tile-buttons"><button aria-label="Favourite"></button><button aria-label="Reuse prompt"></button><button aria-label="More options"></button></div>';
+  holder.querySelector('[aria-label="More options"]').onclick = (e) => {
+    e.stopPropagation();
+    menu(holder, 'menu', [
+      ['favorite Favourite', () => closeMenus(holder)],
+      ['play_movies Add to scene', () => closeMenus(holder)],
+      ['download Download', () => menu(holder, 'submenu', [
+        ['270p Animated GIF', () => closeMenus(holder)],
+        ['720p Original size', () => closeMenus(holder)],
+        ['1080p Upscaled', () => { closeMenus(holder); download(id, holder.dataset.prompt); }],
+        ['4K Upscaled', () => { closeMenus(holder); status.textContent = 'WRONG: 4K chosen'; }],
+      ])],
+      ['delete Move to bin', () => closeMenus(holder)],
+    ]);
+  };
+  holder.querySelector('[aria-label="Reuse prompt"]').onclick = (e) => {
+    e.stopPropagation();
+    document.querySelector('.ProseMirror').innerText = holder.dataset.prompt;
+  };
+}
+
+document.getElementById('go').onclick = () => {
+  const ed = document.querySelector('.ProseMirror');
+  const text = ed.innerText.trim(); if (!text) return;
+  ed.innerHTML = '';
+  const id = ++n;
+  const holder = document.createElement('flow-grid-tile-container'); holder.setAttribute('role', 'group');
+  holder.dataset.prompt = text;
+  holder.textContent = '0%';
+  grid.prepend(holder);
+  // decoy: a thumbnail further down that finishes loading late (must not be taken as the new clip)
+  setTimeout(() => {
+    const d = document.createElement('flow-grid-tile-container');
+    d.innerHTML = '<flow-video-tile><img class="thumbnail" src="/thumb.png?lazy=' + id + '"></flow-video-tile>';
+    grid.append(d);
+  }, 800);
+  if (flagOn && text.includes(flagOn)) {
+    setTimeout(() => {
+      holder.innerHTML = '<flow-video-tile><div class="container"><flow-error-tile><div class="error-tile"><div class="error-tile-content">' +
+        '<div class="error-message">warning Failed We noticed some unusual activity. Note that browser extensions that modify the page ' +
+        'may cause issues. Please visit the Help Centre for more information.</div><div class="buttons-container">' +
+        '<button aria-label="Retry">refresh</button><button aria-label="Reuse prompt">undo</button><button aria-label="Delete">delete_forever</button>' +
+        '</div></div></div></flow-error-tile></div></flow-video-tile>';
+    }, 900);
+    return;
+  }
+  let pct = 0;
+  const t = setInterval(() => {
+    pct = Math.min(100, pct + 8 + Math.floor(Math.random() * 30));   // clips finish at different times
+    holder.textContent = pct + '%';
+    if (pct < 100) return;
+    clearInterval(t);
+    if (failOn && text.includes(failOn) && !sessionStorage.getItem('failed')) {
+      sessionStorage.setItem('failed', '1');
+      holder.textContent = 'Failed to generate: this prompt violates our policies'; return;
+    }
+    finishedTile(holder, id);
+  }, 600);
+};
+</script>
+</body></html>

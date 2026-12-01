@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Mirrors geminiwatermarkremover.io/video (Nov 2026): hidden file input, icon "Start local cleanup"
+     button, "Download MP4" button that is disabled until the export finishes, and for some files a
+     "No Gemini watermark detected" pop-up offering "Process locally anyway" or the paid "Remove with AI". -->
+<html><head><meta charset="utf-8"><title>Mock remover</title>
+<style>
+  .dialog { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
+  .dialog > div { background: #fff; padding: 20px; }
+</style></head>
+<body>
+<h1>Mock video watermark remover</h1>
+<input type="file" class="hidden" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none" id="f">
+<button id="choose" onclick="document.getElementById('f').click()">Choose video</button>
+<button id="go" aria-label="Start local cleanup" disabled>&#9654;</button>
+<p id="out">Waiting for a video</p>
+<button id="dl" disabled>Download MP4</button>
+<button id="paid-inline">Remove with AI</button>
+<script>
+const f = document.getElementById('f'), go = document.getElementById('go'), out = document.getElementById('out'),
+      dl = document.getElementById('dl');
+let blobUrl = null;
+const paid = () => { document.title = 'WRONG: paid remover clicked'; out.textContent = 'Video cleanup failed: paid option chosen'; };
+document.getElementById('paid-inline').onclick = paid;
+f.onchange = () => { go.disabled = !f.files.length; out.textContent = 'Ready to process'; };
+
+function process() {
+  out.textContent = 'Processing locally. Keep this tab open.';
+  setTimeout(() => {
+    out.textContent = 'Video cleanup completed';
+    blobUrl = URL.createObjectURL(f.files[0]);
+    dl.disabled = false;
+  }, 1500);
+}
+
+go.onclick = () => {
+  go.disabled = true;
+  if (!f.files[0].name.includes('004')) return process();
+  // this file: the site is unsure there is a watermark
+  const d = document.createElement('div'); d.className = 'dialog'; d.setAttribute('data-video-blocking-dialog', 'generic');
+  d.innerHTML = '<div><h3>No Gemini watermark detected</h3><button id="anyway">Process locally anyway</button> <button id="paid">Remove with AI</button></div>';
+  document.body.appendChild(d);
+  d.querySelector('#paid').onclick = () => { d.remove(); paid(); };
+  d.querySelector('#anyway').onclick = () => { d.remove(); process(); };
+};
+
+dl.onclick = () => {
+  const a = document.createElement('a'); a.href = blobUrl;
+  a.download = f.files[0].name.replace(/\.mp4$/, '') + '_clean.mp4';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+</script>
+</body></html>

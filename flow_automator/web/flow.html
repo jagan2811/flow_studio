@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Studio</title>
+<style>
+  :root {
+    --page: #9da2aa;
+    --slate: #6b7078;
+    --slate-2: #7a7f87;
+    --card: #c6cacf;
+    --card-2: #d5d8dc;
+    --white: #ffffff;
+    --ink: #232529;
+    --muted: #5e636a;
+    --muted-on-slate: #e4e6e9;
+    --dark: #2b2e34;
+    --dark-2: #3a3e45;
+    --yellow: #f1f10c;
+    --green-bg: #e2efc6;
+    --green: #74b51c;
+    --red-bg: #f3d1cd;
+    --red: #b3261e;
+    --amber-bg: #f4e3b8;
+    --radius-xl: 36px;
+    --radius-lg: 26px;
+    --font: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--page); color: var(--ink); font-family: var(--font); font-size: 14px;
+    -webkit-font-smoothing: antialiased; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  .app {
+    height: 100vh; display: grid; gap: 22px; padding: 22px;
+    grid-template-columns: minmax(380px, 1.2fr) minmax(330px, 1fr) minmax(320px, .95fr);
+  }
+  .panel {
+    background: linear-gradient(180deg, #70757d 0%, var(--slate) 100%);
+    border-radius: var(--radius-xl); padding: 22px; min-height: 0;
+    display: flex; flex-direction: column; box-shadow: 0 30px 60px -30px rgba(30, 33, 38, .55);
+  }
+  .top { display: flex; align-items: center; gap: 8px; }
+  .top .spacer { flex: 1; }
+  .round, .pill {
+    height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--card); color: var(--ink); border-radius: 999px; transition: background .15s, transform .1s;
+  }
+  .round { width: 44px; }
+  .pill { padding: 0 18px; font-weight: 500; }
+  .round:hover:not(:disabled), .pill:hover:not(:disabled) { background: var(--card-2); }
+  .round:active:not(:disabled), .pill:active:not(:disabled) { transform: scale(.97); }
+  .pill.yellow { background: var(--yellow); }
+  .pill.yellow:hover:not(:disabled) { background: #f6f64a; }
+  .pill.dark { background: var(--dark); color: #fff; }
+  .pill.dark:hover:not(:disabled) { background: var(--dark-2); }
+  .pill.big { height: 52px; padding: 0 26px; font-size: 16px; }
+  svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { font-weight: 300; font-size: 40px; letter-spacing: -.5px; margin: 14px 0 12px 4px; color: #fff; display: flex; align-items: baseline; gap: 12px; }
+  h1 small { font-size: 14px; font-weight: 400; color: var(--muted-on-slate); letter-spacing: 0; }
+
+  /* stat pills (Interviews / Hired / Project time / Output) */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 2px 14px; }
+  .stat label { display: block; color: var(--muted-on-slate); font-size: 12px; margin: 0 0 6px 4px; }
+  .stat div { height: 46px; border-radius: 999px; display: flex; align-items: center; padding: 0 16px; font-size: 13px; font-weight: 600; }
+  .stat.s-total div { background: var(--dark); color: #fff; }
+  .stat.s-done div { background: var(--yellow); }
+  .stat.s-skip div { background: repeating-linear-gradient(135deg, rgba(255,255,255,.28) 0 2px, transparent 2px 9px); border: 1.5px solid rgba(255,255,255,.55); color: #fff; }
+  .stat.s-fail div { border: 1.5px solid rgba(255,255,255,.75); color: #fff; }
+
+  /* video cards (People cards) */
+  .list { flex: 1; overflow-y: auto; min-height: 0; margin: 0 -8px; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .list::-webkit-scrollbar, .results::-webkit-scrollbar { width: 8px; }
+  .list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 8px; }
+  .results::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 8px; }
+  .vcard { background: var(--card); border-radius: var(--radius-lg); padding: 16px 18px 14px; cursor: pointer; transition: background .15s, box-shadow .15s; flex: 0 0 auto; }
+  .vcard:hover { background: var(--card-2); }
+  .vcard.sel { background: var(--white); box-shadow: 0 18px 40px -22px rgba(20, 22, 26, .6); }
+  .vhead { display: flex; align-items: center; gap: 12px; }
+  .avatar { width: 46px; height: 46px; border-radius: 50%; background: #9ea3aa center/cover no-repeat; flex: 0 0 auto; display: grid; place-items: center; color: #fff; }
+  .vname { min-width: 0; flex: 1; }
+  .vname b { display: block; font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vname span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { height: 26px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: #d9dce0; color: #45494f; white-space: nowrap; flex: 0 0 auto; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8a8e95; }
+  .chip.done { background: var(--green-bg); color: #4d6a17; } .chip.done::before { background: var(--green); }
+  .chip.running { background: var(--yellow); color: var(--ink); } .chip.running::before { background: var(--ink); }
+  .chip.failed { background: var(--red-bg); color: var(--red); } .chip.failed::before { background: var(--red); }
+  .chip.stopped { background: var(--amber-bg); color: #7a5600; } .chip.stopped::before { background: #c08a00; }
+  .chip.new::before { animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .vcard.sel .chip:not(.done):not(.running):not(.failed):not(.stopped) { background: #eceef0; }
+  .vgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 12px; margin: 14px 0 0 2px; }
+  .vgrid label { font-size: 12px; color: var(--muted); }
+  .vgrid div { font-size: 13px; font-weight: 500; }
+  .mark-yes { display: inline-flex; align-items: center; gap: 6px; }
+  .mark-yes::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--ink); }
+  .vfoot { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .vfoot .path { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vfoot .path b { color: var(--ink); font-weight: 500; }
+  .box { width: 22px; height: 22px; border-radius: 6px; border: 1.6px solid #6f747b; display: grid; place-items: center; flex: 0 0 auto; }
+  .vcard.sel .box { background: var(--ink); border-color: var(--ink); }
+  .vcard.sel .box::after { content: ""; width: 9px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .bar { height: 6px; border-radius: 6px; background: rgba(35, 37, 41, .14); margin-top: 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ink); border-radius: 6px; transition: width .4s; }
+  .empty { flex: 1; border: 1.5px dashed rgba(255,255,255,.55); border-radius: var(--radius-lg); display: grid; place-items: center; text-align: center; color: #fff; padding: 30px; }
+  .empty p { margin: 6px 0 18px; color: var(--muted-on-slate); }
+  .empty .big-title { font-size: 22px; font-weight: 300; }
+
+  /* output panel (Devices) */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .tile { background: var(--card); border-radius: 20px; padding: 10px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .tile .thumb { width: 58px; height: 46px; border-radius: 14px; background: #fff center/cover no-repeat; flex: 0 0 auto; display: grid; place-items: center; color: var(--muted); }
+  .tile b { display: block; font-weight: 500; font-size: 14px; }
+  .tile span { font-size: 12px; color: var(--muted); }
+  .settings { background: var(--slate-2); border-radius: var(--radius-lg); padding: 14px 18px; flex: 1; min-height: 0; overflow-y: auto; color: #fff; }
+  .settings h2 { font-weight: 400; font-size: 20px; margin: 0 0 10px; }
+  .field { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .field .path { flex: 1; min-width: 0; height: 44px; border-radius: 999px; background: rgba(255,255,255,.88); color: var(--ink); display: flex; align-items: center; padding: 0 16px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .field .path.off { background: rgba(255,255,255,.35); color: #eef0f2; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 2px; border-top: 1px solid rgba(255,255,255,.14); font-size: 14px; }
+  .row small { display: block; color: var(--muted-on-slate); font-size: 12px; margin-top: 2px; }
+  .switch { width: 46px; height: 28px; border-radius: 999px; background: rgba(255,255,255,.3); position: relative; flex: 0 0 auto; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch.on { background: var(--yellow); }
+  .switch.on::after { left: 22px; background: var(--ink); }
+  .seg { display: flex; gap: 4px; background: rgba(35, 37, 41, .28); border-radius: 999px; padding: 4px; }
+  .seg button { height: 34px; padding: 0 14px; border-radius: 999px; color: #fff; font-size: 13px; }
+  .seg button.on { background: var(--card); color: var(--ink); }
+  .seg.wide { width: 100%; } .seg.wide button { flex: 1; }
+  .label-row { font-size: 13px; color: var(--muted-on-slate); margin: 6px 2px 6px; }
+  .seg.small button { height: 30px; padding: 0 12px; }
+  .pill.yellow:disabled { opacity: 1; background: rgba(241, 241, 12, .35); color: rgba(35, 37, 41, .55); }
+  .now { background: var(--white); border-radius: var(--radius-lg); padding: 14px 18px; margin-top: 12px; }
+  .now-head { display: flex; align-items: center; gap: 14px; }
+  .now-thumb { width: 78px; height: 52px; border-radius: 10px; background: #d9dce0 center/cover no-repeat; flex: 0 0 auto; }
+  .now-head b { display: block; font-weight: 500; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now-head span { font-size: 13px; color: var(--muted); }
+  .now-sep { border-top: 1.5px dotted #b9bdc3; margin: 10px 0 8px; }
+  .now-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .now-thumb { display: grid; place-items: center; color: #8a8e95; }
+  .now-foot .p { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+
+  /* progress panel (Security status / Session history) */
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .gauge-card { background: var(--card); border-radius: var(--radius-lg); padding: 18px 18px 14px; text-align: center; }
+  .gauge-card h3 { font-weight: 400; font-size: 22px; margin: 2px 0 6px; }
+  .gauge { position: relative; width: 230px; margin: 0 auto; }
+  .gauge svg { width: 100%; display: block; }
+  .gauge .num { position: absolute; left: 0; right: 0; bottom: 18px; font-size: 30px; font-weight: 400; }
+  .gauge .cap { position: absolute; left: 0; right: 0; bottom: 0; font-size: 12px; color: var(--muted); }
+  .timers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .timers div { background: rgba(255, 255, 255, .55); border-radius: 16px; padding: 8px 10px; text-align: left; }
+  .timers label { display: block; font-size: 11px; color: var(--muted); }
+  .timers b { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .timers b.soft { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .history { background: var(--dark); border-radius: var(--radius-lg); margin-top: 12px; padding: 18px 16px 8px 18px; flex: 1; min-height: 0; display: flex; flex-direction: column; color: #fff; }
+  .history-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 10px; }
+  .history-head h3 { font-weight: 400; font-size: 17px; margin: 0; }
+  .history-head .frac { font-size: 34px; font-weight: 300; line-height: 1; }
+  .results { flex: 1; overflow-y: auto; min-height: 0; padding-right: 4px; }
+  .res { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; border-radius: 14px; }
+  .res:hover { background: rgba(255,255,255,.05); }
+  .res .ico { width: 38px; height: 38px; border-radius: 50%; background: #d9dce0; color: var(--ink); display: grid; place-items: center; flex: 0 0 auto; }
+  .res .ico svg { width: 16px; height: 16px; }
+  .res .av { width: 38px; height: 38px; border-radius: 50%; background: #555a62 center/cover no-repeat; flex: 0 0 auto; }
+  .res .t { flex: 1; min-width: 0; }
+  .res .t b { display: block; font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .t span { font-size: 11px; color: #a7abb2; }
+  .res .r { text-align: right; font-size: 11px; color: #a7abb2; flex: 0 0 auto; }
+  .res .r i { display: inline-block; width: 18px; height: 12px; border-radius: 2px; margin-bottom: 3px; }
+  .res-empty { color: #a7abb2; font-size: 13px; padding: 18px 2px; }
+
+  .banner { background: var(--red-bg); color: var(--red); border-radius: 18px; padding: 12px 16px; margin-bottom: 12px; font-size: 13px; }
+  .toasts { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 10; }
+  .toast { background: var(--dark); color: #fff; padding: 12px 20px; border-radius: 999px; box-shadow: 0 16px 30px -12px rgba(0,0,0,.5); font-size: 13px; animation: up .25s ease; }
+  .toast.warn { background: #fff; color: var(--ink); }
+  .toast.done { background: var(--yellow); color: var(--ink); }
+  @keyframes up { from { opacity: 0; transform: translateY(8px); } }
+  .lost { position: fixed; inset: 0; background: rgba(43, 46, 52, .82); display: grid; place-items: center; z-index: 20; color: #fff; text-align: center; }
+  .lost > div { background: var(--slate); border-radius: var(--radius-xl); padding: 36px 44px; max-width: 460px; }
+  .lost .big-title { font-size: 24px; font-weight: 300; }
+  .lost p { color: var(--muted-on-slate); margin: 10px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 12h10l1-12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 12h12M13 7l5 5-5 5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M3 15h18M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></symbol>
+</svg>
+
+
+<style>
+  .vcard .prompt { margin: 12px 2px 0; font-size: 12.5px; color: #3d4046; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vcard.sel .prompt { -webkit-line-clamp: 6; }
+  .vcard.card-skip { opacity: .62; }
+  .num { font-weight: 600; font-size: 13px; color: var(--ink); }
+  .avatar.n { background: #d9dce0; color: var(--ink); font-size: 13px; font-weight: 600; }
+  .acct { background: var(--card); border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 12px; }
+  .acct-head { display: flex; align-items: center; gap: 12px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #8a8e95; flex: 0 0 auto; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(116, 181, 28, .2); }
+  .dot.warn { background: #d7a83a; }
+  .dot.bad { background: var(--red); }
+  .acct-head b { display: block; font-size: 16px; font-weight: 500; }
+  .acct-head span { font-size: 12px; color: var(--muted); }
+  .plan { margin-left: auto; background: var(--dark); color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; }
+  .bal { margin-top: 12px; display: flex; align-items: center; gap: 14px; background: rgba(0, 0, 0, .06); border-radius: 16px; padding: 10px 14px; }
+  .bal-n { display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto; }
+  .bal-n b { font-size: 30px; font-weight: 500; line-height: 1; }
+  .bal-n span { font-size: 13px; }
+  .bal.low .bal-n b { color: var(--red); }
+  .bal-side { margin-left: auto; text-align: right; display: grid; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; white-space: nowrap; }
+  .bal-side b { color: var(--ink, inherit); font-weight: 600; }
+  .checks { margin-top: 12px; display: grid; gap: 6px; font-size: 13px; }
+  .checks div { display: flex; align-items: center; gap: 8px; }
+  .checks i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; flex: 0 0 auto; }
+  .checks i.y { background: var(--green-bg); color: #4d6a17; }
+  .checks i.n { background: var(--amber-bg); color: #7a5600; }
+  .checks i.q { background: #d9dce0; color: #45494f; }
+  /* skeleton shown while Flow is being read (Connect / Check again / Use open project) */
+  .skel { margin-top: 12px; display: grid; gap: 9px; }
+  .sk { display: block; width: 100%; border-radius: 8px; height: 12px;
+        background: linear-gradient(90deg, rgba(0,0,0,.07) 0%, rgba(0,0,0,.07) 35%, rgba(255,255,255,.55) 50%, rgba(0,0,0,.07) 65%, rgba(0,0,0,.07) 100%);
+        background-size: 300% 100%; animation: shimmer 1.3s linear infinite; }
+  .sk.sk-bal { height: 70px; border-radius: 16px; margin-bottom: 3px; }
+  .sk-row { display: flex; align-items: center; gap: 8px; }
+  .sk-row .sk.sk-dot { width: 18px; height: 18px; border-radius: 50%; flex: 0 0 auto; }
+  .sk-step { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .sk-step::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .acct.loading #b-check svg { animation: spin .9s linear infinite; }
+  .acct.loading #b-check { opacity: 1; }
+  /* themed tooltip (replaces the browser's own) */
+  .tip { position: fixed; z-index: 40; pointer-events: none; background: var(--dark); color: #fff; border-radius: 12px; padding: 9px 12px;
+         font-size: 12.5px; line-height: 1.4; max-width: 260px; box-shadow: 0 14px 30px -12px rgba(20, 22, 26, .6);
+         opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+  .tip.show { opacity: 1; transform: none; }
+  .tip b { display: block; font-weight: 600; }
+  .tip span { color: #b9bdc4; }
+  .tip::after { content: ""; position: absolute; left: var(--ax, 50%); top: 100%; transform: translateX(-50%);
+                border: 6px solid transparent; border-top-color: var(--dark); }
+  .tip.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--dark); }
+  .acct-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: nowrap; }
+  .acct-btns .pill { height: 38px; padding: 0 14px; font-size: 13px; }
+  .assist { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 15; background: var(--yellow); color: var(--ink);
+            border-radius: 22px; padding: 14px 18px; display: flex; gap: 14px; align-items: center; max-width: 820px; box-shadow: 0 18px 40px -18px rgba(0,0,0,.6); }
+  .assist b { font-weight: 600; }
+  .assist .pill { height: 36px; background: var(--dark); color: #fff; flex: 0 0 auto; }
+  .top.actions { flex-wrap: nowrap; }
+  .top.actions .pill.big { padding: 0 18px; font-size: 15px; white-space: nowrap; }
+  .modal { position: fixed; inset: 0; z-index: 30; background: rgba(43, 46, 52, .55); display: grid; place-items: center; }
+  .modal > div { background: var(--slate); color: #fff; border-radius: var(--radius-xl); padding: 26px 28px 22px; width: min(440px, 90vw);
+                 box-shadow: 0 30px 60px -20px rgba(20, 22, 26, .7); animation: pop .15s ease; }
+  .modal h3 { font-weight: 300; font-size: 26px; margin: 0 0 10px; }
+  .modal p { margin: 0 0 6px; color: var(--muted-on-slate); line-height: 1.5; font-size: 14px; }
+  .modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } }
+  .file-chip { font-size: 13px; color: var(--muted-on-slate); margin: -6px 0 12px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+
+<div class="app">
+  <!-- Prompts -->
+  <section class="panel">
+    <div class="top">
+      <button class="round" id="b-load" title="Load a prompts file (.md)"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button class="round" id="b-reload" title="Reload the prompts file"><svg class="i"><use href="#i-retry"/></svg></button>
+      <span class="spacer"></span>
+      <button class="pill" id="b-gensel" hidden><svg class="i"><use href="#i-play"/></svg><span>Generate 0</span></button>
+      <button class="pill" id="b-regen" hidden title="Make the selected lines again (uses credits)">Redo</button>
+      <button class="pill" id="b-clearsel" hidden>Deselect</button>
+      <button class="pill" id="b-clear" title="Remove the prompts file from the list (saved clips are kept)">Clear</button>
+    </div>
+    <h1>Prompts <small id="count">0 lines</small></h1>
+    <div class="file-chip" id="file-chip">No prompts file loaded</div>
+    <div class="stats">
+      <div class="stat s-total"><label>To make</label><div id="st-total">0</div></div>
+      <div class="stat s-done"><label>Saved</label><div id="st-done">0</div></div>
+      <div class="stat s-skip"><label>Cards</label><div id="st-skip">0</div></div>
+      <div class="stat s-fail"><label>Failed</label><div id="st-fail">0</div></div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="empty" id="empty">
+      <div>
+        <div class="big-title">Load your prompts file</div>
+        <p>A Markdown file with "Line 01", "Line 02" ... headings and a prompt under each.</p>
+        <button class="pill yellow" id="b-load2"><svg class="i"><use href="#i-plus"/></svg>Load .md file</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Flow account + output -->
+  <section class="panel">
+    <div class="top">
+      <span class="spacer"></span>
+      <button class="pill" id="b-openflow"><svg class="i"><use href="#i-play"/></svg>Open Flow</button>
+    </div>
+    <h1>Flow</h1>
+    <div class="acct">
+      <div class="acct-head">
+        <span class="dot" id="acct-dot"></span>
+        <div style="min-width:0"><b id="acct-name">Not connected</b><span id="acct-sub">Connect your Flow account to start</span></div>
+        <span class="plan" id="acct-plan" hidden></span>
+      </div>
+      <div class="skel" id="skel" hidden>
+        <div class="sk sk-bal"></div>
+        <div class="sk-row"><div class="sk sk-dot"></div><div class="sk" style="width:58%"></div></div>
+        <div class="sk-row"><div class="sk sk-dot"></div><div class="sk" style="width:72%"></div></div>
+        <div class="sk-row"><div class="sk sk-dot"></div><div class="sk" style="width:64%"></div></div>
+        <div class="sk-row"><div class="sk sk-dot"></div><div class="sk" style="width:46%"></div></div>
+        <div class="sk-step" id="sk-step">Reading Flow</div>
+      </div>
+      <div class="bal" id="bal" hidden data-tip="Credits left" data-tip-sub="Read from Flow's account panel (the PRO badge).">
+        <div class="bal-n"><b id="bal-n">0</b><span>Flow credits left</span></div>
+        <div class="bal-side"><b id="bal-clips"></b><span id="bal-reset"></span><span id="bal-ai"></span></div>
+      </div>
+      <div class="checks" id="checks"></div>
+      <div class="acct-btns">
+        <button class="pill yellow" id="b-connect">Connect account</button>
+        <button class="pill" id="b-useproj">Use open project</button>
+        <button class="round" id="b-check" data-tip="Check again" data-tip-sub="Reads the project, model and credits left from Flow." style="height:38px;width:38px"><svg class="i"><use href="#i-retry"/></svg></button>
+      </div>
+    </div>
+    <div class="settings">
+      <h2>Save to</h2>
+      <div class="field">
+        <div class="path" id="out-path" title="Choose folder">Choose a folder</div>
+        <button class="round" id="b-browse" title="Choose folder"><svg class="i"><use href="#i-open"/></svg></button>
+      </div>
+      <div class="row"><div>Clips at once in Flow<small>Generated in parallel (up to 4)</small></div>
+        <div class="seg small" id="seg-par"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
+      </div>
+      <div class="row"><div>Tries per clip</div>
+        <div class="seg small" id="seg-tries"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+      </div>
+      <h2 style="margin:14px 0 6px">Watermark remover</h2>
+      <div class="row"><div>Remove the mark<small>Veo text or Gemini sparkle, on this PC</small></div><button class="switch" id="sw-wm"></button></div>
+      <div class="row"><div>Encoder<small id="enc-note">Checking graphics...</small></div>
+        <div class="seg small" id="seg-encoder">
+          <button data-v="auto">Auto</button><button data-v="nvidia" title="NVIDIA NVENC">NVIDIA</button><button data-v="intel" title="Intel Quick Sync">Intel</button><button data-v="cpu" title="x264 on the processor">CPU</button>
+        </div>
+      </div>
+      <div class="row"><div>Quality</div>
+        <div class="seg small" id="seg-quality"><button data-v="high">High</button><button data-v="very_high" title="Very high">Max</button><button data-v="small" title="Smaller files">Small</button></div>
+      </div>
+      <div class="row"><div>Upscale to 4K<small>Done locally on this PC, not in Flow</small></div><button class="switch" id="sw-4k"></button></div>
+    </div>
+    <div class="now" style="display:none">
+      <div class="now-head">
+        <div class="now-thumb" id="now-thumb"></div>
+        <div style="min-width:0;flex:1"><b id="now-name">Nothing running</b><span id="now-sub">Press Generate when you're ready</span></div>
+      </div>
+      <div class="now-sep"></div>
+      <div class="now-foot"><span class="p" id="now-path">-</span><span id="now-time"></span></div>
+    </div>
+  </section>
+
+  <!-- Progress -->
+  <section class="panel">
+    <div class="top actions">
+      <button class="pill yellow big" id="b-start"><svg class="i"><use href="#i-play"/></svg>Generate all</button>
+      <button class="pill dark big" id="b-stop" disabled><svg class="i"><use href="#i-stop"/></svg>Stop</button>
+      <button class="round" id="b-retry" title="Retry failed lines" style="height:52px;width:52px"><svg class="i"><use href="#i-retry"/></svg></button>
+    </div>
+    <h1>Progress</h1>
+    <div class="gauge-card">
+      <h3>Generation</h3>
+      <div class="gauge">
+        <svg viewBox="0 0 230 128">
+          <path d="M28 112 A87 87 0 0 1 202 112" pathLength="100" stroke="#2b2e34" stroke-width="34" fill="none" stroke-linecap="round" id="g-rest"/>
+          <path d="M28 112 A87 87 0 0 1 202 112" pathLength="100" stroke="#f1f10c" stroke-width="34" fill="none" stroke-linecap="round" id="g-val"/>
+        </svg>
+        <div class="num" id="g-num">0%</div>
+        <div class="cap" id="g-cap">Ready</div>
+      </div>
+      <div class="timers">
+        <div><label>Elapsed</label><b id="t-el">-</b></div>
+        <div><label>Remaining</label><b id="t-rem">-</b></div>
+        <div><label id="t-fin-l">Done at</label><b id="t-fin">-</b></div>
+      </div>
+    </div>
+    <div class="history">
+      <div class="history-head"><h3>Saved clips</h3><div class="frac" id="frac">0/0</div></div>
+      <div class="results" id="results"><div class="res-empty">Finished clips show up here.</div></div>
+    </div>
+  </section>
+</div>
+<div class="assist" id="assist" hidden><div><b>Your turn: </b><span id="assist-text"></span></div><button class="pill" id="b-skip">Skip this step</button></div>
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <div id="modal-text"></div>
+    <div class="btns"><button class="pill" id="modal-no">Cancel</button><button class="pill yellow" id="modal-yes">OK</button></div>
+  </div>
+</div>
+<div class="lost" id="lost" hidden>
+  <div><div class="big-title">Flow Studio has closed</div>
+  <p>This window lost its connection to the app. Close this window and open Flow Studio again.</p></div>
+</div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const api = (name, body = {}) => fetch(`/api/${name}?t=${TOKEN}`, {
+  method: "POST", headers: {"Content-Type": "application/json", "X-Token": TOKEN}, body: JSON.stringify(body),
+}).then(r => r.json()).catch(() => ({}));
+const icon = (name) => `<svg class="i"><use href="#i-${name}"/></svg>`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const dur = (s) => {
+  if (s === null || s === undefined) return "-";
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+
+let S = null, lastNotice = 0, busy = false, lostCount = 0;
+const selected = new Set(), cards = new Map();
+
+async function call(name, body) {
+  if (busy) return;
+  busy = true;
+  try { await api(name, body); } finally { busy = false; }
+  refresh();
+}
+$("b-load").onclick = $("b-load2").onclick = () => call("load");
+$("b-reload").onclick = () => call("reload");
+$("b-browse").onclick = $("out-path").onclick = () => call("output");
+function showLoading() {                       // react at once; the next state poll keeps it going
+  if (S) { S.checking = true; S.check_step = ""; render(); }
+}
+$("b-connect").onclick = () => { showLoading(); call("connect"); };
+$("b-check").onclick = () => { showLoading(); hideTip(); call("check"); };
+$("b-useproj").onclick = () => { showLoading(); call("use_project"); };
+
+// themed tooltips for elements with data-tip (title) and data-tip-sub (detail)
+const tip = document.createElement("div");
+tip.className = "tip"; document.body.appendChild(tip);
+let tipFor = null, tipTimer = 0;
+function hideTip() { clearTimeout(tipTimer); tipFor = null; tip.classList.remove("show"); }
+function placeTip(el) {
+  tip.innerHTML = `<b>${esc(el.dataset.tip)}</b>` + (el.dataset.tipSub ? `<span>${esc(el.dataset.tipSub)}</span>` : "");
+  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  const below = r.top - t.height - 10 < 8;
+  const left = Math.max(8, Math.min(innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2));
+  tip.style.left = left + "px";
+  tip.style.top = (below ? r.bottom + 10 : r.top - t.height - 10) + "px";
+  tip.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px");
+  tip.classList.toggle("below", below);
+}
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest("[data-tip]");
+  if (el === tipFor) return;
+  hideTip();
+  if (!el) return;
+  tipFor = el;
+  tipTimer = setTimeout(() => { placeTip(el); tip.classList.add("show"); }, 350);
+});
+document.addEventListener("focusin", e => { const el = e.target.closest("[data-tip]"); if (el && el.matches(":focus-visible")) { tipFor = el; placeTip(el); tip.classList.add("show"); } });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("mousedown", hideTip);
+document.addEventListener("scroll", hideTip, true);
+$("b-openflow").onclick = () => call("open", {what: "flow"});
+$("b-start").onclick = () => call("generate");
+$("b-stop").onclick = () => call("stop");
+$("b-retry").onclick = () => call("retry");
+$("b-skip").onclick = () => call("skip");
+$("b-gensel").onclick = () => { const ids = [...selected]; selected.clear(); call("generate", {ids}); };
+// themed confirmation (instead of the browser's "127.0.0.1 says" box); resolves true/false
+function ask(title, lines, yes = "OK") {
+  return new Promise((resolve) => {
+    $("modal-title").textContent = title;
+    $("modal-text").innerHTML = lines.map(l => `<p>${esc(l)}</p>`).join("");
+    $("modal-yes").textContent = yes;
+    $("modal").hidden = false;
+    $("modal-yes").focus();
+    const done = (v) => { $("modal").hidden = true; document.removeEventListener("keydown", key); resolve(v); };
+    const key = (e) => { if (e.key === "Escape") done(false); if (e.key === "Enter") done(true); };
+    document.addEventListener("keydown", key);
+    $("modal-yes").onclick = () => done(true);
+    $("modal-no").onclick = () => done(false);
+    $("modal").onclick = (e) => { if (e.target.id === "modal") done(false); };
+  });
+}
+$("b-regen").onclick = async () => {
+  const n = selected.size;
+  if (!await ask(`Make ${n} line${n === 1 ? "" : "s"} again?`,
+                 ["This uses Flow credits.", "The current files are kept in the _replaced folder."], "Make again")) return;
+  const ids = [...selected]; selected.clear(); call("regenerate", {ids});
+};
+$("b-clearsel").onclick = () => { selected.clear(); render(); };
+$("b-clear").onclick = async () => {
+  if (!await ask("Clear the prompts list?",
+                 ["Saved clips stay in the output folder.",
+                  "Loading the file again continues where it left off: saved lines stay Saved and failed lines stay Failed.",
+                  "To try failed lines again, press Retry (↻ next to Stop)."], "Clear")) return;
+  selected.clear(); call("clear");
+};
+$("sw-wm").onclick = () => call("setting", {key: "remove_watermark", value: !S.settings.remove_watermark});
+$("sw-4k").onclick = () => call("setting", {key: "upscale_4k", value: !S.settings.upscale_4k});
+$("seg-tries").onclick = (e) => e.target.dataset.v && call("setting", {key: "max_attempts", value: +e.target.dataset.v});
+$("seg-par").onclick = (e) => e.target.dataset.v && call("setting", {key: "flow_parallel", value: +e.target.dataset.v});
+$("seg-encoder").onclick = (e) => e.target.dataset.v && !e.target.disabled && call("setting", {key: "encoder", value: e.target.dataset.v});
+$("seg-quality").onclick = (e) => e.target.dataset.v && call("setting", {key: "quality", value: e.target.dataset.v});
+
+const CHIP = {pending: ["", "Ready"], generating: ["running", "Generating"], raw_ready: ["running", "Downloaded"],
+              cleaning: ["running", "Removing mark"], done: ["done", "Saved"], failed: ["failed", "Failed"], skipped: ["", "Card"]};
+
+function makeCard(it) {
+  const el = document.createElement("div");
+  el.className = "vcard";
+  el.innerHTML = `
+    <div class="vhead"><div class="avatar n"></div>
+      <div class="vname"><b></b><span></span></div><span class="chip"></span></div>
+    <div class="prompt"></div>
+    <div class="vgrid">
+      <label>Status</label><label>Time</label><label>Tries</label>
+      <div class="g-st"></div><div class="g-time"></div><div class="g-tries"></div>
+    </div>
+    <div class="bar" hidden><i></i></div>
+    <div class="vfoot"><span class="path"></span><span class="box"></span></div>`;
+  el.onclick = () => { if (it.kind !== "video") return; selected.has(it.id) ? selected.delete(it.id) : selected.add(it.id); render(); };
+  el.ondblclick = () => it.status === "done" && api("open", {id: it.id});
+  el._thumb = false;
+  return el;
+}
+
+function stageText(it) {
+  if (it.status === "generating") return it.stage === "upscaling" ? "Downloading 1080p" : "Generating in Flow";
+  if (it.status === "raw_ready") return "Downloaded, finishing";
+  if (it.status === "cleaning") return "Removing the mark";
+  if (it.status === "done") return "Saved";
+  if (it.status === "failed") return `Failed (${it.failed_stage || "?"})`;
+  if (it.status === "skipped") return "Explainer card";
+  return "Not made yet";
+}
+
+function updateCard(el, it) {
+  el.classList.toggle("sel", selected.has(it.id));
+  el.classList.toggle("card-skip", it.kind !== "video");
+  el.querySelector(".vname b").textContent = it.label.replace(/^Line\s+/i, "Line ") + (it.changed ? "  ·  prompt edited" : "");
+  el.querySelector(".vname span").textContent = it.section || "";
+  const [cls, txt] = CHIP[it.status] || ["", it.status];
+  const chip = el.querySelector(".chip");
+  chip.className = "chip " + cls;
+  chip.textContent = it.status === "generating" ? (it.stage === "upscaling" ? "Downloading 1080p" : "Generating") + (it.elapsed !== null ? ` · ${dur(it.elapsed)}` : "") : txt;
+  el.querySelector(".prompt").textContent = it.kind === "video" ? it.prompt : (it.note || "No prompt: not a Flow clip");
+  el.querySelector(".g-st").textContent = stageText(it);
+  el.querySelector(".g-time").textContent = it.elapsed !== null ? dur(it.elapsed) : "-";
+  el.querySelector(".g-tries").textContent = it.attempts || "-";
+  const bar = el.querySelector(".bar");
+  const active = ["generating", "raw_ready", "cleaning"].includes(it.status);
+  bar.hidden = !active;
+  bar.firstElementChild.style.width = it.status === "generating" ? (it.stage === "upscaling" ? "70%" : "35%") : "90%";
+  const p = el.querySelector(".path");
+  if (it.status === "done") p.innerHTML = `Saved as <b>${esc(it.file)}</b>` + (it.resolution ? ` · ${esc(it.resolution)}` : "");
+  else if (it.status === "failed") p.innerHTML = `<b style="color:var(--red)">${esc(it.error || "Failed")}</b>`;
+  else p.textContent = it.kind === "video" ? `Will be saved as ${it.id}.mp4` : "Skipped";
+  p.title = it.path || it.error || "";
+  el.querySelector(".box").style.visibility = it.kind === "video" ? "visible" : "hidden";
+  const av = el.querySelector(".avatar");
+  if (it.thumb && !el._thumb) { av.style.backgroundImage = `url(/thumb/${it.id}?t=${TOKEN})`; av.textContent = ""; el._thumb = true; }
+  else if (!el._thumb) av.textContent = String(it.num).padStart(2, "0");
+}
+
+function render() {
+  if (!S) return;
+  const list = $("list"), ids = new Set(S.items.map(i => i.id));
+  for (const [id, el] of cards) if (!ids.has(id)) { el.remove(); cards.delete(id); selected.delete(id); }
+  S.items.forEach((it, idx) => {
+    let el = cards.get(it.id);
+    if (!el) { el = makeCard(it); cards.set(it.id, el); }
+    if (list.children[idx] !== el) list.insertBefore(el, list.children[idx] || null);
+    updateCard(el, it);
+  });
+  const c = S.counts, run = S.running, videos = S.items.filter(i => i.kind === "video").length;
+  $("empty").hidden = S.items.length > 0; list.hidden = S.items.length === 0;
+  $("count").textContent = `${S.items.length} lines`;
+  $("file-chip").textContent = S.file_name ? `${S.file_name}` + (S.warnings.length ? `  ·  ${S.warnings.length} warning(s)` : "") : "No prompts file loaded";
+  $("file-chip").title = S.file || "";
+  $("st-total").textContent = videos; $("st-done").textContent = c.done || 0;
+  $("st-skip").textContent = c.skipped || 0; $("st-fail").textContent = c.failed || 0;
+  $("b-gensel").hidden = $("b-regen").hidden = $("b-clearsel").hidden = selected.size === 0;
+  $("b-gensel").querySelector("span").textContent = `Generate ${selected.size}`;
+  for (const id of ["b-load", "b-load2", "b-reload", "b-browse", "b-gensel", "b-regen", "b-clear"]) $(id).disabled = run;
+  $("b-clear").hidden = S.items.length === 0 || selected.size > 0;
+  $("b-start").disabled = run || !videos; $("b-stop").disabled = !run; $("b-retry").disabled = run || !(c.failed > 0);
+
+  // account
+  const A = S.conn || {}, dot = $("acct-dot"), checks = [];
+  dot.className = "dot " + (A.state === "connected" ? (A.in_project && A.chip_ok !== false && !A.flagged ? "ok" : "warn") : A.state === "unknown" ? "" : "bad");
+  const NAMES = {closed: "Not connected", no_flow_tab: "Flow isn't open", signing_in: "Signing in...", signed_out: "Not signed in",
+                 error: "Can't read Flow", unknown: "Checking..."};
+  $("acct-name").textContent = A.state === "connected" ? A.name || "Signed in" : NAMES[A.state] || "Not connected";
+  $("acct-sub").textContent = A.state === "connected" ? (A.email || "Google account") :
+    A.state === "closed" ? "Press Connect account and sign in to Google" : A.state === "signed_out" ? "Sign in to Google in the Flow window" :
+    A.state === "no_flow_tab" ? "Press Open Flow" : A.state === "error" ? (A.detail || "") : running_note();
+  $("acct-plan").hidden = !(A.state === "connected" && A.plan);
+  $("acct-plan").textContent = A.plan || "";
+  if (A.state === "connected") {
+    const saved = S.flow_url && S.flow_url.includes("/project/") ? S.flow_url.split("?")[0] : "";
+    const proj = A.project ? `"${A.project}"` : "";
+    checks.push([A.in_project, A.in_project ? `Project open: ${proj || "(untitled)"}` : "Open your project in Flow, then press Use open project"]);
+    if (!saved) checks.push([false, "No project saved yet: press Use open project"]);
+    else if (A.in_project && saved === A.project_url) checks.push([true, `Clips will be made in ${proj || "this project"}`]);
+    else checks.push([null, A.in_project ? `Clips go to the saved project, not ${proj || "the open one"}: press Use open project to switch`
+                                         : "Clips go to the project saved earlier"]);
+    if (A.chip) checks.push([A.chip_ok, A.chip_ok ? `Settings: ${A.chip}` : `Settings "${A.chip}": set Video, Veo 3.1, 16:9, x1`]);
+    if (A.model) checks.push([true, `Model: ${A.model}` + (A.credits ? ` · ${A.credits} credits per clip` : "")]);
+    else if (A.in_project) checks.push([null, "Model: press Check again to read it"]);
+    if (A.no_credits) checks.push([false, "Flow says: insufficient credits"]);
+    if (A.flagged) checks.push([false, `Flow refused ${A.flagged} clip${A.flagged === 1 ? "" : "s"} here for "unusual activity"`]);
+  }
+  const hasBal = A.state === "connected" && A.balance !== null && A.balance !== undefined;
+  $("bal").hidden = !hasBal;
+  if (hasBal) {
+    const per = A.credits || 0, clips = per ? Math.floor(A.balance / per) : null;
+    $("bal-n").textContent = A.balance.toLocaleString();
+    const low = A.balance === 0 || (per && A.balance < per);
+    $("bal").classList.toggle("low", !!low);
+    if (low) dot.className = "dot warn";
+    $("bal-clips").textContent = A.balance === 0 ? "Out of credits" : clips === null ? "" : `Enough for ${clips} clip${clips === 1 ? "" : "s"}`;
+    $("bal-reset").textContent = A.resets ? `Resets ${A.resets}` : "";
+    $("bal-ai").textContent = A.ai_balance !== null && A.ai_balance !== undefined ? `${A.ai_balance.toLocaleString()} AI credits extra` : "";
+    $("bal").dataset.tipSub = "Read from Flow's account panel" + (A.balance_at ? ` at ${new Date(A.balance_at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}` : "") + ". Press ↻ to read it again.";
+  }
+  $("checks").innerHTML = checks.map(([ok, t]) => `<div><i class="${ok === null ? "q" : ok ? "y" : "n"}">${ok === null ? "?" : ok ? "✓" : "!"}</i>${esc(t)}</div>`).join("");
+  $("b-connect").textContent = A.state === "connected" ? "Reconnect" : "Connect account";
+  const loading = !!S.checking && !run;
+  document.querySelector(".acct").classList.toggle("loading", loading);
+  $("skel").hidden = !loading;
+  if (loading) {
+    $("bal").hidden = $("checks").hidden = true;
+    $("sk-step").textContent = (S.check_step || "Reading Flow") + "...";
+  } else $("checks").hidden = false;
+  for (const id of ["b-connect", "b-useproj", "b-check"]) $(id).disabled = run || loading;
+
+  // settings
+  const st = S.settings, path = $("out-path");
+  path.textContent = S.output_dir || "Choose a folder"; path.title = path.textContent;
+  $("sw-wm").classList.toggle("on", !!st.remove_watermark);
+  $("sw-4k").classList.toggle("on", !!st.upscale_4k);
+  for (const b of $("seg-tries").children) b.classList.toggle("on", +b.dataset.v === +st.max_attempts);
+  for (const b of $("seg-par").children) b.classList.toggle("on", +b.dataset.v === +(st.flow_parallel || 1));
+  for (const b of $("seg-quality").children) b.classList.toggle("on", b.dataset.v === (st.quality || "high"));
+  for (const el of document.querySelectorAll(".settings button")) el.disabled = run;
+  const ENC = {nvidia: "NVIDIA NVENC", intel: "Intel Quick Sync", cpu: "CPU (x264)"}, avail = S.encoders;
+  for (const b of $("seg-encoder").children) {
+    b.classList.toggle("on", b.dataset.v === (st.encoder || "auto"));
+    if (avail && b.dataset.v !== "auto" && !avail[b.dataset.v]) { b.disabled = true; b.title = `${ENC[b.dataset.v]}: not available on this PC`; }
+  }
+  $("enc-note").textContent = !avail ? "Checking graphics..." : `Using ${ENC[S.encoder_active] || "CPU (x264)"}`;
+
+  // now
+  const cur = S.items.find(i => ["generating", "raw_ready", "cleaning"].includes(i.status));
+  $("now-thumb").innerHTML = icon(cur ? "film" : S.timing.finish_at && !run ? "check" : "film");
+  $("now-name").textContent = cur ? cur.label : run ? "Starting..." : "Nothing running";
+  $("now-sub").textContent = cur ? `${stageText(cur)}` + (cur.elapsed !== null ? ` · ${dur(cur.elapsed)}` : "") : run ? "Opening Flow" : "Press Generate when you're ready";
+  $("now-path").textContent = cur ? (cur.prompt || "").slice(0, 80) : (S.output_dir || "-");
+  $("now-time").textContent = cur ? `→ ${cur.id}.mp4` : "";
+
+  // gauge + timers
+  const p = Math.round((S.run_total ? S.percent : 0) * 100);
+  $("g-val").setAttribute("stroke-dasharray", `${Math.max(p, 0.01)} 100`); $("g-val").style.opacity = p > 0 ? 1 : 0;
+  $("g-rest").setAttribute("stroke-dasharray", p >= 98 ? "0 100" : `0 ${p ? p + 3 : 0} 100`);
+  $("g-num").textContent = `${p}%`;
+  $("g-cap").textContent = run ? `${S.run_done} of ${S.run_total} clips` : S.run_total ? "Finished" : `${videos} clips to make`;
+  const T = S.timing || {};
+  $("t-el").textContent = dur(T.elapsed);
+  const rem = $("t-rem");
+  if (run && (T.remaining === null || T.remaining === undefined)) { rem.textContent = "After 1st clip"; rem.className = "soft"; }
+  else { rem.textContent = run || T.finish_at ? dur(T.remaining) : "-"; rem.className = ""; }
+  $("t-fin-l").textContent = run ? "Done at" : "Finished at"; $("t-fin").textContent = T.finish_at || "-";
+
+  // results
+  const fin = S.items.filter(i => i.status === "done" || i.status === "failed");
+  $("frac").textContent = `${c.done || 0}/${videos}`;
+  const R = $("results"), sig = fin.map(i => i.id + i.status + i.thumb).join("|");
+  if (R._sig !== sig) {
+    R._sig = sig;
+    R.innerHTML = fin.length ? fin.map(i => `<div class="res" data-id="${i.id}" title="${esc(i.path || i.error)}">
+        <div class="ico">${icon(i.status === "done" ? "check" : "x")}</div>
+        <div class="av" style="${i.thumb ? `background-image:url(/thumb/${i.id}?t=${TOKEN})` : ""}"></div>
+        <div class="t"><b>${esc(i.status === "done" ? i.file : i.label)}</b><span>${esc(i.label)}${i.resolution ? " · " + esc(i.resolution) : ""}</span></div>
+        <div class="r"><i style="background:${i.status === "done" ? "var(--yellow)" : "#e0675d"}"></i><br>${i.elapsed !== null ? dur(i.elapsed) : ""}</div></div>`).join("")
+      : `<div class="res-empty">Finished clips show up here.</div>`;
+  }
+
+  // manual help + messages
+  $("assist").hidden = !S.assist; $("assist-text").textContent = S.assist || "";
+  for (const n of S.notices) if (n.id > lastNotice) { lastNotice = n.id; toast(n.text, n.kind); }
+}
+function running_note() { return S && S.running ? "Busy generating" : ""; }
+$("results").onclick = (e) => { const r = e.target.closest(".res"); if (r) api("open", {id: r.dataset.id}); };
+
+function toast(text, kind) {
+  const t = document.createElement("div");
+  t.className = "toast " + (kind || ""); t.textContent = text;
+  $("toasts").appendChild(t); setTimeout(() => t.remove(), kind === "done" ? 7000 : 6000);
+}
+
+async function refresh() {
+  const s = await api("state");
+  if (s && s.items) {
+    lostCount = 0; $("lost").hidden = true;
+    const first = !S; S = s; if (first) lastNotice = Math.max(0, ...s.notices.map(n => n.id)); render();
+  } else if (++lostCount >= 6) $("lost").hidden = false;
+}
+refresh();
+setInterval(refresh, 600);
+window.addEventListener("pagehide", () => navigator.sendBeacon(`/api/bye?t=${TOKEN}`));
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Browser profiles: Google sign-in cookies. Never commit these.
+chrome_profile/
+window_profile/
+studio_window_profile/
+*_profile/
+
+# Personal settings (project link, folder paths)
+config.json
+batch_settings.json
+*_settings.json
+running.json
+*_running.json
+
+# Logs and run output
+logs/
+_diagnostics/
+flow_automation_state.json
+tests/out/
+
+# Build output (exes go to GitHub Releases, not the repo)
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Videos and editor/OS clutter
+*.mp4
+*.mov
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.claude/settings.local.json
